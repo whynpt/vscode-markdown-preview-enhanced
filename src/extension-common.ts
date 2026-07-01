@@ -13,7 +13,11 @@ import { findFragmentTargetLine } from './find-fragment-target-line';
 import { pasteImageFile, uploadImageFile } from './image-helper';
 import NotebooksManager from './notebooks-manager';
 import { PreviewCustomEditorProvider } from './preview-custom-editor-provider';
-import { PreviewProvider, getPreviewUri } from './preview-provider';
+import {
+  PreviewProvider,
+  getPreviewUri,
+  getAllPreviewProviders,
+} from './preview-provider';
 import { GraphViewProvider } from './graph-view-provider';
 import {
   createMissingMarkdownNote,
@@ -1437,6 +1441,23 @@ export async function initExtensionCommon(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand(
+      'markdown-preview-enhanced.showFindWidget',
+      async () => {
+        const providers = getAllPreviewProviders();
+        if (providers.length === 0) {
+          return vscode.window.showWarningMessage('Please open preview first.');
+        }
+        // Ask every provider to show the widget on its active preview.
+        // The one that has a visible preview will respond.
+        await Promise.all(
+          providers.map((p) => p.showFindWidgetForActivePreview()),
+        );
+      },
+    ),
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
       'markdown-preview-enhanced.runAllCodeChunks',
       runAllCodeChunksCommand,
     ),
@@ -1696,7 +1717,7 @@ export async function initExtensionCommon(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
-      'markdown-preview-enhanced',
+      'markdown-preview-enhanced-find',
       new PreviewCustomEditorProvider(context),
     ),
   );

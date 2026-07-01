@@ -1,6 +1,6 @@
 {
-  "name": "markdown-preview-enhanced",
-  "displayName": "%displayName%",
+  "name": "markdown-preview-enhanced-find",
+  "displayName": "Markdown Preview Enhanced (Find Widget)",
   "version": "0.8.30",
   "description": "%description%",
   "categories": [
@@ -20,7 +20,7 @@
     "gabyx",
     "mavaddat"
   ],
-  "publisher": "shd101wyy",
+  "publisher": "local",
   "main": "./out/native/extension.js",
   "browser": "./out/web/extension.js",
   "scripts": {
@@ -95,6 +95,11 @@
       {
         "command": "markdown-preview-enhanced.openImageHelper",
         "title": "%markdown-preview-enhanced.openImageHelper.title%"
+      },
+      {
+        "command": "markdown-preview-enhanced.showFindWidget",
+        "title": "Find in Preview (Cmd/Ctrl+F)",
+        "category": "Markdown"
       },
       {
         "command": "markdown-preview-enhanced.runAllCodeChunks",
@@ -793,7 +798,7 @@
     },
     "customEditors": [
       {
-        "viewType": "markdown-preview-enhanced",
+        "viewType": "markdown-preview-enhanced-find",
         "displayName": "%customEditorPreviewDisplayName%",
         "selector": [
           {

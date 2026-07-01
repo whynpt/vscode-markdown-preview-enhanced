@@ -1,5 +1,6 @@
 import { Mutex } from 'async-mutex';
 import { ImageUploader, Notebook, PreviewMode, utility } from 'crossnote';
+import * as fs from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -455,11 +456,11 @@ export class PreviewProvider {
         previewPanel.options.retainContextWhenHidden = true;
       } else {
         previewPanel = vscode.window.createWebviewPanel(
-          'markdown-preview-enhanced',
+          'markdown-preview-enhanced-find',
           `Preview ${path.basename(sourceUri.fsPath)}`,
           viewOptions,
           {
-            enableFindWidget: true,
+            enableFindWidget: false,
             localResourceRoots,
             enableScripts: true, // TODO: This might be set by enableScriptExecution config. But for now we just enable it.
             retainContextWhenHidden: true,
@@ -557,8 +558,28 @@ export class PreviewProvider {
       const initRequestId = ++this.initRequestSeq;
       this.latestInitRequestByPreview.set(previewPanel, initRequestId);
 
-      // Build lightbox head injection when enabled
-      let head = '';
+      // Build head injection: find widget (always on) + lightbox (when enabled).
+      const findWidgetCssUri = previewPanel.webview.asWebviewUri(
+        vscode.Uri.joinPath(
+          this.context.extensionUri,
+          'media',
+          'find-widget.css',
+        ),
+      );
+      // Inline the find-widget JS so it does not depend on external script
+      // loading (which can be blocked by CSP or timing issues in the webview).
+      const findWidgetJsPath = path.join(
+        this.context.extensionPath,
+        'media',
+        'find-widget.js',
+      );
+      let findWidgetJs = '';
+      try {
+        findWidgetJs = fs.readFileSync(findWidgetJsPath, 'utf-8');
+      } catch {
+        // If the file cannot be read, skip injection.
+      }
+      let head = `<link rel="stylesheet" href="${findWidgetCssUri}"><script>${findWidgetJs}</script>`;
       if (getMPEConfig<boolean>('enableImageLightbox') ?? true) {
         const lightboxCssUri = previewPanel.webview.asWebviewUri(
           vscode.Uri.joinPath(
@@ -574,7 +595,7 @@ export class PreviewProvider {
             'lightbox.js',
           ),
         );
-        head = `<link rel="stylesheet" href="${lightboxCssUri}"><script defer src="${lightboxJsUri}"></script>`;
+        head += `<link rel="stylesheet" href="${lightboxCssUri}"><script defer src="${lightboxJsUri}"></script>`;
       }
 
       const html = await engine.generateHTMLTemplateForPreview({
@@ -1115,6 +1136,41 @@ export class PreviewProvider {
     } else {
       return await this.postMessageToPreview(sourceUri, {
         command: 'openImageHelper',
+      });
+    }
+  }
+
+  /**
+   * Show the in-preview find widget for the given source URI.
+   * Used as a fallback when the Cmd/Ctrl+F hotkey is intercepted by VS Code.
+   */
+  public async showFindWidget(sourceUri: Uri) {
+    if (!this.isPreviewOn(sourceUri)) {
+      return vscode.window.showWarningMessage('Please open preview first.');
+    }
+    return await this.postMessageToPreview(sourceUri, {
+      command: 'showFindWidget',
+    });
+  }
+
+  /**
+   * Show the find widget for the currently active preview, without needing a
+   * sourceUri. Used by the command-palette command so it works even when the
+   * focus is on a custom editor (where activeTextEditor is undefined).
+   */
+  public async showFindWidgetForActivePreview() {
+    // Single-preview mode: use the tracked target.
+    const target = PreviewProvider.singlePreviewPanelSourceUriTarget;
+    if (target) {
+      return await this.showFindWidget(target);
+    }
+    // Multiple-previews mode: broadcast to every active preview.
+    if (this.previewMaps.size === 0) {
+      return vscode.window.showWarningMessage('Please open preview first.');
+    }
+    for (const sourceUriString of this.previewMaps.keys()) {
+      await this.postMessageToPreview(vscode.Uri.parse(sourceUriString), {
+        command: 'showFindWidget',
       });
     }
   }

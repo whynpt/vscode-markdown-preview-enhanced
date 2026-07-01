@@ -176,14 +176,16 @@ class NotebooksManager {
     if (previewMode === PreviewMode.PreviewsOnly) {
       const associations: { [key: string]: string } = {};
       markdownFileExtensions.forEach((ext) => {
-        associations[`*${ext}`] = 'markdown-preview-enhanced';
+        associations[`*${ext}`] = 'markdown-preview-enhanced-find';
       });
       // Add associations to editorAssociations
       newEditorAssociations = { ...editorAssociations, ...associations };
     } else {
-      // delete associations from editorAssociations if exists and value is 'markdown-preview-enhanced'
+      // delete associations from editorAssociations if exists and value is 'markdown-preview-enhanced-find'
       markdownFileExtensions.forEach((ext) => {
-        if (editorAssociations[`*${ext}`] === 'markdown-preview-enhanced') {
+        if (
+          editorAssociations[`*${ext}`] === 'markdown-preview-enhanced-find'
+        ) {
           delete newEditorAssociations[`*${ext}`];
         }
       });
